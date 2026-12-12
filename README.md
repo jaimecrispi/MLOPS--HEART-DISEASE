@@ -94,7 +94,11 @@ Salida: `prediction` (0/1), `probability` (probabilidad de la clase positiva) y 
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d @examples/request_valid.json
 ```
 ```json
-RESPUESTA_OBTENIDA
+{
+  "prediction": 0,
+  "probability": 0.3585,
+  "model_version": "1d237d14c33f46d19ab0e33329c82ef1"
+}
 ```
 
 **Ejemplo inválido** (`examples/request_invalid.json`: `sex = 5` y un campo desconocido `colesterol`) → error 422:
@@ -123,14 +127,14 @@ PEGAR AQUÍ LA TABLA DE `results/experiments.csv`
 
 **Métrica principal: recall de la clase positiva.** En este caso un falso negativo (no detectar a un paciente con enfermedad) es más grave que un falso positivo (que solo implicaría pruebas adicionales), así que priorizamos detectar el mayor número posible de positivos. Como un recall alto se puede conseguir prediciendo siempre "enfermo", se reportan también precision, F1, accuracy y ROC-AUC, la matriz de confusión y la curva ROC.
 
-Comparación con la línea base: COMPLETAR (la línea base predice siempre la clase mayoritaria, 0, por lo que su recall es 0 y su ROC-AUC 0.5).
+Comparación con la línea base: la línea base (DummyClassifier, clase más frecuente) predice siempre "sin enfermedad", por lo que su recall es 0 y su ROC-AUC 0.5: no detecta ningún enfermo. El modelo elegido, regresión logística con C = 0.1 (`logreg_C01`), obtiene un recall de 0.774 en validación cruzada y de 0.929 en test, y fue elegido por tener el mejor recall en validación cruzada, sin usar test.
 
 Matriz de confusión (test) y curva ROC:
 
 ![Matriz de confusión](results/confusion_matrix.png)
 ![Curva ROC](results/roc_curve.png)
 
-Interpretación del equilibrio falsos negativos / falsos positivos: COMPLETAR con los valores de la matriz de confusión.
+Interpretación del equilibrio falsos negativos / falsos positivos: en test (61 pacientes: 33 sin enfermedad y 28 con enfermedad), el modelo tiene 2 falsos negativos y 6 falsos positivos. Detecta 26 de los 28 enfermos (recall 0.93) a cambio de marcar como enfermos a 6 pacientes sanos (precision 0.81). Aceptamos más falsos positivos que falsos negativos porque, en un cribado, no detectar a un enfermo es más grave que pedir pruebas adicionales a una persona sana. Con tan pocos pacientes en test, un solo caso cambia el recall en unos 3-4 puntos, por lo que estas cifras deben leerse con prudencia.
 
 ## Monitorización y drift
 
@@ -140,16 +144,30 @@ Interpretación del equilibrio falsos negativos / falsos positivos: COMPLETAR co
 - **Criterio:** una columna tiene drift si el p-value < 0.05.
 - **Resultados:** `results/drift_report.html` (estadísticas y gráficos) y `results/drift_summary.csv`.
 
-PEGAR AQUÍ LA TABLA DE `results/drift_summary.csv`
+| Variable | Método | p-value | Drift | Media referencia | Media actual |
+|---|---|---|---|---|---|
+| age | K-S | 0.8124 | No | 54.55 | 54.00 |
+| sex | Z-test | 0.8848 | No | 0.68 | 0.67 |
+| cp | chi-cuadrado | 0.3754 | No | 3.15 | 3.18 |
+| trestbps | K-S | 0.2762 | No | 130.96 | 134.59 |
+| **chol** | K-S | 0.0029 | **Sí** | 249.84 | 274.21 |
+| fbs | Z-test | 0.7047 | No | 0.14 | 0.16 |
+| restecg | chi-cuadrado | 0.0000 | Sí | 0.98 | 1.03 |
+| **thalach** | K-S | 0.0001 | **Sí** | 149.96 | 133.20 |
+| exang | Z-test | 0.9831 | No | 0.33 | 0.33 |
+| oldpeak | K-S | 0.2218 | No | 1.00 | 1.20 |
+| slope | chi-cuadrado | 0.6781 | No | 1.59 | 1.66 |
+| ca | chi-cuadrado | 0.0127 | Sí | 0.61 | 0.93 |
+| thal | chi-cuadrado | 0.0310 | Sí | 4.71 | 4.82 |
 
-**Interpretación:** COMPLETAR (qué columnas se marcan, si coinciden con las que hemos modificado y si alguna otra aparece por azar).
+**Interpretación:** se marcan con drift 5 de 13 variables. Dos de ellas, `chol` y `thalach`, son las que modificamos a propósito: su media sube de 249.8 a 274.2 y baja de 150.0 a 133.2, respectivamente, y el test K-S lo detecta con claridad (p-value de 0.003 y 0.0001). Las otras tres (`restecg`, `ca` y `thal`) no se modificaron: son falsas alarmas debidas a la partición aleatoria y al tamaño de la muestra. Son variables categóricas con valores muy poco frecuentes (por ejemplo, `restecg = 1` aparece solo 4 veces en todo el dataset), y con 61 filas el test chi-cuadrado es poco fiable. Además, al realizar 13 tests a la vez con un umbral de 0.05, es esperable que alguno salga significativo por azar.
 
 **Alcance y límites:**
 - Drift no equivale necesariamente a pérdida de rendimiento: indica que las entradas han cambiado, no que el modelo prediga peor. Sin etiquetas del lote actual no se puede medir esa pérdida.
 - Una alerta de drift no justifica reentrenar automáticamente.
 - El lote actual tiene pocas filas, por lo que los tests tienen poca potencia: cambios reales pueden no detectarse y, con 13 tests a la vez, alguno puede salir significativo por azar.
 
-**Actuación propuesta:** COMPLETAR (por ejemplo: revisar el origen del cambio en `chol` y `thalach` (error de unidades, cambio de equipo de medida o de población), obtener etiquetas de una muestra del lote actual para medir el rendimiento real y decidir solo entonces si reentrenar).
+**Actuación propuesta:** no reentrenar automáticamente. Primero, investigar el origen del cambio en `chol` y `thalach` (error de unidades, cambio en el equipo de medida o cambio en la población de pacientes). Segundo, confirmar si las alertas de `restecg`, `ca` y `thal` se repiten con lotes más grandes antes de darles importancia. Por último, obtener etiquetas de una muestra del lote actual para medir si el rendimiento del modelo ha empeorado realmente, y decidir solo entonces si reentrenar.
 
 ## Decisiones, limitación y siguiente paso
 

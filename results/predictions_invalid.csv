@@ -1,0 +1,4 @@
+row,prediction,probability,model_version,error
+0,0,0.3585,1d237d14c33f46d19ab0e33329c82ef1,
+1,,,1d237d14c33f46d19ab0e33329c82ef1,sex: Input should be 0 or 1
+2,,,1d237d14c33f46d19ab0e33329c82ef1,"cp: Input should be 1, 2, 3 or 4; chol: Input should be less than or equal to 700"

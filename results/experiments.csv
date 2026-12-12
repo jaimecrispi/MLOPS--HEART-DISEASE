@@ -1,0 +1,6 @@
+run_id,name,model,params,cv_recall,test_recall,test_precision,test_f1,test_accuracy,test_roc_auc
+4676e73cdfed47938778e67a168ccc22,baseline_dummy,dummy,"{""strategy"": ""most_frequent""}",0.0,0.0,0.0,0.0,0.541,0.5
+01798a31dd224c4d939727615f097f1f,logreg_C1,logreg,"{""C"": 1.0, ""max_iter"": 1000}",0.7652,0.9286,0.8125,0.8667,0.8689,0.9578
+1d237d14c33f46d19ab0e33329c82ef1,logreg_C01,logreg,"{""C"": 0.1, ""max_iter"": 1000}",0.7743,0.9286,0.8125,0.8667,0.8689,0.961
+36e2499b969546c8acbeb48af4ef8a5e,rf_100,random_forest,"{""n_estimators"": 100}",0.7648,0.9286,0.8125,0.8667,0.8689,0.954
+c4f72b6e1c01425cbfd9c1e6755bbf99,rf_100_depth4,random_forest,"{""n_estimators"": 100, ""max_depth"": 4}",0.7557,0.9286,0.8667,0.8966,0.9016,0.9567
