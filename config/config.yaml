@@ -1,6 +1,7 @@
 # Rutas (relativas a la raíz del proyecto)
 data_path: data/raw/processed.cleveland.data
-data_sha256: "a74b7efa387bc9d108d7d0115d831fe9b414b29ae7124f331b622b4efa0427c8"   # hash del fichero (ver README)train_path: data/processed/train.csv
+data_sha256: "a74b7efa387bc9d108d7d0115d831fe9b414b29ae7124f331b622b4efa0427c8"   # hash del fichero (ver README)
+train_path: data/processed/train.csv
 test_path: data/processed/test.csv
 model_path: models/model.joblib
 metadata_path: models/metadata.json
