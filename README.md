@@ -6,9 +6,9 @@ La idea del proyecto es entrenar un modelo que estime si un paciente tiene una e
 
 Es un trabajo académico, así que el modelo no está pensado para hacer diagnósticos reales.
 
-Autor: TU_NOMBRE_COMPLETO (práctica realizada de forma individual, avisado el profesor)  
+Autor: Jaime Crispi (práctica realizada de forma individual, avisado el profesor)  
 Repositorio: https://github.com/jaimecrispi/MLOPS--HEART-DISEASE  
-Vídeo de la demo: ENLACE_AL_VIDEO
+Vídeo de la demo: [ENLACE_AL_VIDEO](https://drive.google.com/file/d/1knOMCViRRDZAplEfR35rYRWTlBK0lr0Z/view?usp=sharing)
 
 ## Datos
 
