@@ -2,8 +2,8 @@
 
 Proyecto académico del Máster en Data Science (Introducción al MLOps). **No es una herramienta de diagnóstico** ni debe usarse para tomar decisiones clínicas.
 
-**Autores:** NOMBRE 1, NOMBRE 2
-**Repositorio:** URL_DEL_REPOSITORIO
+**Autor:** Jaime Crispi Saz  
+**Repositorio:** https://github.com/jaimecrispi/MLOPS--HEART-DISEASE  
 **Demo (vídeo):** ENLACE_AL_VIDEO
 
 ## Datos
@@ -11,15 +11,15 @@ Proyecto académico del Máster en Data Science (Introducción al MLOps). **No e
 | | |
 |---|---|
 | Fuente | UCI Machine Learning Repository - Heart Disease, subconjunto Cleveland (fichero facilitado por el profesor) |
-| Licencia | COMPLETAR (la indicada por el profesor) |
+| Licencia | CC BY 4.0 |
 | Archivo | `data/raw/processed.cleveland.data` |
 | SHA256 | `a74b7efa387bc9d108d7d0115d831fe9b414b29ae7124f331b622b4efa0427c8` |
 
 - Objetivo binario: `0` si la etiqueta original `num` es 0 (ausencia), `1` si es mayor que 0 (presencia).
 - 13 variables predictoras: age, sex, cp, trestbps, chol, fbs, restecg, thalach, exang, oldpeak, slope, ca, thal.
-- Valores ausentes: vienen como `?` (en `ca` y `thal`); se leen como nulos y el pipeline los imputa (mediana en numéricas, moda en categóricas).
+- Valores ausentes: vienen como `?`; hay 4 en `ca` y 2 en `thal`. Se leen como nulos y el pipeline los imputa (mediana en numéricas, moda en categóricas).
 - Duplicados: se eliminan antes de la partición, así ningún registro repetido puede quedar a la vez en train y en test.
-- Partición estratificada: 80 % entrenamiento / 20 % test, semilla `random_state` de `config/config.yaml`.
+- Partición estratificada: 80 % entrenamiento (242 pacientes) / 20 % test (61 pacientes: 33 sin enfermedad y 28 con enfermedad), con la semilla `random_state = 42` de `config/config.yaml`.
 
 El hash se puede verificar con:
 
@@ -94,11 +94,7 @@ Salida: `prediction` (0/1), `probability` (probabilidad de la clase positiva) y 
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d @examples/request_valid.json
 ```
 ```json
-{
-  "prediction": 0,
-  "probability": 0.3585,
-  "model_version": "1d237d14c33f46d19ab0e33329c82ef1"
-}
+{"prediction": 0, "probability": 0.3585, "model_version": "1d237d14c33f46d19ab0e33329c82ef1"}
 ```
 
 **Ejemplo inválido** (`examples/request_invalid.json`: `sex = 5` y un campo desconocido `colesterol`) → error 422:
@@ -123,18 +119,26 @@ Si no existe el artefacto, `/health` y `/predict` responden 503 con el mensaje `
 
 Ejecuciones: línea base `DummyClassifier` (clase más frecuente), regresión logística (C = 1 y C = 0.1) y random forest (sin límite de profundidad y con `max_depth = 4`).
 
-PEGAR AQUÍ LA TABLA DE `results/experiments.csv`
+| Ejecución | Modelo | Parámetros | CV recall | Test recall | Test precision | Test F1 | Test accuracy | Test ROC-AUC |
+|---|---|---|---|---|---|---|---|---|
+| baseline_dummy | Dummy | strategy = most_frequent | 0.000 | 0.000 | 0.000 | 0.000 | 0.541 | 0.500 |
+| logreg_C1 | Regresión logística | C = 1.0 | 0.765 | 0.929 | 0.813 | 0.867 | 0.869 | 0.958 |
+| **logreg_C01** (elegido) | Regresión logística | C = 0.1 | **0.774** | 0.929 | 0.813 | 0.867 | 0.869 | 0.961 |
+| rf_100 | Random forest | n_estimators = 100 | 0.765 | 0.929 | 0.813 | 0.867 | 0.869 | 0.954 |
+| rf_100_depth4 | Random forest | n_estimators = 100, max_depth = 4 | 0.756 | 0.929 | 0.867 | 0.897 | 0.902 | 0.957 |
+
+El `run_id` de cada ejecución está en `results/experiments.csv` y en MLflow. El modelo elegido tiene la versión `1d237d14c33f46d19ab0e33329c82ef1`. Aunque `rf_100_depth4` tiene mejor precision en test, no se eligió porque la selección se hace solo con validación cruzada; usar test para elegir sesgaría la evaluación final. Las diferencias de CV recall entre los cuatro modelos son pequeñas (0.756-0.774).
 
 **Métrica principal: recall de la clase positiva.** En este caso un falso negativo (no detectar a un paciente con enfermedad) es más grave que un falso positivo (que solo implicaría pruebas adicionales), así que priorizamos detectar el mayor número posible de positivos. Como un recall alto se puede conseguir prediciendo siempre "enfermo", se reportan también precision, F1, accuracy y ROC-AUC, la matriz de confusión y la curva ROC.
 
-Comparación con la línea base: la línea base (DummyClassifier, clase más frecuente) predice siempre "sin enfermedad", por lo que su recall es 0 y su ROC-AUC 0.5: no detecta ningún enfermo. El modelo elegido, regresión logística con C = 0.1 (`logreg_C01`), obtiene un recall de 0.774 en validación cruzada y de 0.929 en test, y fue elegido por tener el mejor recall en validación cruzada, sin usar test.
+Comparación con la línea base: la línea base (DummyClassifier, clase más frecuente) predice siempre "sin enfermedad", por lo que su recall es 0 y su ROC-AUC 0.5: no detecta ningún enfermo. El modelo elegido, regresión logística con C = 0.1 (`logreg_C01`), obtiene un recall de 0.774 en validación cruzada y de 0.929 en test, con ROC-AUC 0.961.
 
 Matriz de confusión (test) y curva ROC:
 
 ![Matriz de confusión](results/confusion_matrix.png)
 ![Curva ROC](results/roc_curve.png)
 
-Interpretación del equilibrio falsos negativos / falsos positivos: en test (61 pacientes: 33 sin enfermedad y 28 con enfermedad), el modelo tiene 2 falsos negativos y 6 falsos positivos. Detecta 26 de los 28 enfermos (recall 0.93) a cambio de marcar como enfermos a 6 pacientes sanos (precision 0.81). Aceptamos más falsos positivos que falsos negativos porque, en un cribado, no detectar a un enfermo es más grave que pedir pruebas adicionales a una persona sana. Con tan pocos pacientes en test, un solo caso cambia el recall en unos 3-4 puntos, por lo que estas cifras deben leerse con prudencia.
+Interpretación del equilibrio falsos negativos / falsos positivos: en test, el modelo tiene 2 falsos negativos y 6 falsos positivos. Detecta 26 de los 28 enfermos (recall 0.93) a cambio de marcar como enfermos a 6 pacientes sanos (precision 0.81). Se aceptan más falsos positivos que falsos negativos porque, en un cribado, no detectar a un enfermo es más grave que pedir pruebas adicionales a una persona sana. Con tan pocos pacientes en test, un solo caso cambia el recall en unos 3-4 puntos, así que estas cifras deben leerse con prudencia.
 
 ## Monitorización y drift
 
@@ -160,7 +164,7 @@ Interpretación del equilibrio falsos negativos / falsos positivos: en test (61 
 | ca | chi-cuadrado | 0.0127 | Sí | 0.61 | 0.93 |
 | thal | chi-cuadrado | 0.0310 | Sí | 4.71 | 4.82 |
 
-**Interpretación:** se marcan con drift 5 de 13 variables. Dos de ellas, `chol` y `thalach`, son las que modificamos a propósito: su media sube de 249.8 a 274.2 y baja de 150.0 a 133.2, respectivamente, y el test K-S lo detecta con claridad (p-value de 0.003 y 0.0001). Las otras tres (`restecg`, `ca` y `thal`) no se modificaron: son falsas alarmas debidas a la partición aleatoria y al tamaño de la muestra. Son variables categóricas con valores muy poco frecuentes (por ejemplo, `restecg = 1` aparece solo 4 veces en todo el dataset), y con 61 filas el test chi-cuadrado es poco fiable. Además, al realizar 13 tests a la vez con un umbral de 0.05, es esperable que alguno salga significativo por azar.
+**Interpretación:** se marcan con drift 5 de 13 variables. Dos de ellas, `chol` y `thalach`, son las que se modificaron a propósito: su media sube de 249.8 a 274.2 y baja de 150.0 a 133.2, respectivamente, y el test K-S lo detecta con claridad (p-value de 0.003 y 0.0001). Las otras tres (`restecg`, `ca` y `thal`) no se modificaron: son falsas alarmas debidas a la partición aleatoria y al tamaño de la muestra. Son variables categóricas con valores muy poco frecuentes (por ejemplo, `restecg = 1` aparece solo 4 veces en todo el dataset), y con 61 filas el test chi-cuadrado es poco fiable. Además, al realizar 13 tests a la vez con un umbral de 0.05, es esperable que alguno salga significativo por azar.
 
 **Alcance y límites:**
 - Drift no equivale necesariamente a pérdida de rendimiento: indica que las entradas han cambiado, no que el modelo prediga peor. Sin etiquetas del lote actual no se puede medir esa pérdida.
@@ -171,15 +175,10 @@ Interpretación del equilibrio falsos negativos / falsos positivos: en test (61 
 
 ## Decisiones, limitación y siguiente paso
 
-- **Decisiones principales:** COMPLETAR
-- **Limitación relevante:** COMPLETAR (por ejemplo: dataset pequeño y antiguo; las métricas en test, con unas 60 filas, varían mucho según la partición).
-- **Siguiente paso:** COMPLETAR
+- **Decisiones principales:** (1) Recall de la clase positiva como métrica principal, porque en un cribado un falso negativo es más grave que un falso positivo. (2) Selección del modelo solo con validación cruzada sobre train; test se reserva para la evaluación final. (3) Preprocesamiento (imputación, escalado y one-hot) dentro del mismo pipeline que el modelo, para que batch y API usen exactamente las mismas transformaciones. (4) Validación de las entradas con un único esquema compartido por batch y API, para dar los mismos errores en ambas vías.
+- **Limitación relevante:** el dataset es pequeño (303 pacientes) y antiguo. El test tiene solo 61 pacientes (28 con enfermedad), así que un solo caso cambia el recall en unos 3-4 puntos, y los cuatro modelos empatan en recall de test. Por el mismo motivo, el análisis de drift da falsas alarmas en variables categóricas con valores poco frecuentes.
+- **Siguiente paso:** validar el modelo con datos más recientes y de otros hospitales (por ejemplo, los subconjuntos de Hungría, Suiza y Long Beach del mismo repositorio) para comprobar si generaliza, y repetir la evaluación con varias particiones para obtener métricas más estables.
 
 ## Reparto de responsabilidades
 
-| Integrante | Responsabilidades |
-|---|---|
-| NOMBRE 1 | COMPLETAR |
-| NOMBRE 2 | COMPLETAR |
-
-Ambos integrantes conocen y pueden explicar el conjunto de la solución.
+El proyecto se ha realizado de forma individual (comunicado al profesor), por lo que TU_NOMBRE_COMPLETO ha sido responsable de todas las partes: EDA, entrenamiento y experimentación, inferencia batch y API, análisis de drift, comprobaciones automatizadas, documentación y demo.
