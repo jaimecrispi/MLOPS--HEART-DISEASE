@@ -8,7 +8,7 @@ Es un trabajo académico, así que el modelo no está pensado para hacer diagnó
 
 Autor: Jaime Crispi (práctica realizada de forma individual, avisado el profesor)  
 Repositorio: https://github.com/jaimecrispi/MLOPS--HEART-DISEASE  
-Vídeo de la demo: [ENLACE_AL_VIDEO](https://drive.google.com/file/d/1knOMCViRRDZAplEfR35rYRWTlBK0lr0Z/view?usp=sharing)
+Vídeo de la demo: https://drive.google.com/file/d/1knOMCViRRDZAplEfR35rYRWTlBK0lr0Z/view?usp=sharing
 
 ## Datos
 
