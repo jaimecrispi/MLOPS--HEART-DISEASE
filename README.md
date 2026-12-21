@@ -4,7 +4,7 @@ Proyecto académico del Máster en Data Science (Introducción al MLOps). **No e
 
 **Autor:** Jaime Crispi Saz  
 **Repositorio:** https://github.com/jaimecrispi/MLOPS--HEART-DISEASE  
-**Demo (vídeo):** ENLACE_AL_VIDEO
+**Presentación (vídeo):** [ENLACE_AL_VIDEO](https://drive.google.com/file/d/1knOMCViRRDZAplEfR35rYRWTlBK0lr0Z/view?usp=sharing)
 
 ## Datos
 
